@@ -5,7 +5,7 @@ on:
     paths: ['ios/**', 'web/**', '.github/workflows/ipad.yml']
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write # solo per aggiornare la pagina Releases di questo repository
 concurrency:
   group: ipad
   cancel-in-progress: true
@@ -44,3 +44,9 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: {name: prove, path: "ios/schermate\nios/*.log\n"}
+      - name: Aggiorna la versione scaricabile
+        env: {GH_TOKEN: "${{ github.token }}"}
+        run: |
+          cd ios && zip -qr schermate.zip schermate
+          gh release view ultima >/dev/null 2>&1 || gh release create ultima --latest --title "Nihongo per iPad" --notes "Ultima versione compilata e provata sul simulatore. Installa Nihongo.ipa con Sideloadly."
+          gh release upload ultima Nihongo.ipa schermate.zip --clobber

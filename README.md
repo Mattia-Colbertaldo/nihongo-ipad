@@ -13,7 +13,7 @@ Il testo dello schermo viene letto e tradotto sull'iPad: nessuna immagine viene 
 - `ios/`: app nativa (iPadOS 18 o successivo), generata con XcodeGen da `ios/project.yml`
 - `.github/workflows/ipad.yml`: a ogni push crea `Nihongo.ipa` non firmata e le schermate di prova
 
-Per installare: scarica `Nihongo-ipa` dall'ultima esecuzione in Actions, estrai lo zip e installa `Nihongo.ipa` con Sideloadly. Con un Apple ID gratuito va rinnovata ogni 7 giorni.
+Per installare: scarica `Nihongo.ipa` dalla pagina Releases e installala con Sideloadly. Con un Apple ID gratuito va rinnovata ogni 7 giorni.
 
 ## Limiti noti
 
