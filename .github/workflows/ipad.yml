@@ -1,0 +1,46 @@
+name: App per iPad
+on:
+  push:
+    branches: [main]
+    paths: ['ios/**', 'web/**', '.github/workflows/ipad.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ipad
+  cancel-in-progress: true
+jobs:
+  app:
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install xcodegen
+      - run: cd ios && xcodegen generate
+      - name: Compila per iPad
+        run: |
+          set -o pipefail
+          cd ios
+          xcodebuild -version
+          xcodebuild -project Nihongo.xcodeproj -scheme Nihongo -configuration Release -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build | tee compila.log | grep -E 'error:|swift:.*warning:|\*\*'
+          APP=build/Build/Products/Release-iphoneos/Nihongo.app
+          test -f "$APP/web/words.json"
+          test -d "$APP/PlugIns/NihongoBroadcast.appex"
+          mkdir Payload && cp -R "$APP" Payload/ && zip -qry Nihongo.ipa Payload && ls -lh Nihongo.ipa
+      - uses: actions/upload-artifact@v4
+        with: {name: Nihongo-ipa, path: ios/Nihongo.ipa, if-no-files-found: error}
+      - name: Test e schermate sul simulatore
+        run: |
+          set -o pipefail
+          cd ios && mkdir -p schermate
+          ID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; print(next(d['udid'] for v in json.load(sys.stdin)['devices'].values() for d in v if 'iPad' in d['name']))")
+          xcodebuild test -project Nihongo.xcodeproj -scheme Nihongo -destination "id=$ID" -derivedDataPath build -resultBundlePath esito.xcresult | tee test.log | grep -E 'error:|Test Case|skipped|\*\*'
+          xcrun simctl bootstatus "$ID" -b
+          xcrun simctl install "$ID" build/Build/Products/Debug-iphonesimulator/Nihongo.app
+          xcrun simctl launch "$ID" it.nihongo.puntate -demo && sleep 12 && xcrun simctl io "$ID" screenshot schermate/guarda.png
+          xcrun simctl terminate "$ID" it.nihongo.puntate
+          xcrun simctl launch "$ID" it.nihongo.puntate -studia && sleep 12 && xcrun simctl io "$ID" screenshot schermate/studia.png
+          xcrun xcresulttool export attachments --path esito.xcresult --output-path schermate || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: prove, path: "ios/schermate\nios/*.log\n"}
