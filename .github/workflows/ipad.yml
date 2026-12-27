@@ -2,7 +2,7 @@ name: App per iPad
 on:
   push:
     branches: [main]
-    paths: ['ios/**', 'web/**', '.github/workflows/ipad.yml']
+    paths: ['ios/**', '.github/workflows/ipad.yml'] # le modifiche a web/ arrivano all'app da sole, vedi contenuti.yml
   workflow_dispatch:
 permissions:
   contents: write # solo per aggiornare la pagina Releases di questo repository

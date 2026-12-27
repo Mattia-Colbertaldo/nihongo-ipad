@@ -5,17 +5,15 @@ import Vision
 /// Ritaglia le zone dei sottotitoli e ne legge il testo giapponese, tutto sull'iPad.
 final class FrameReader {
     struct Crop { let area: CGRect; let buffer: CVPixelBuffer; let print: [UInt8] }
-    /// Lato massimo del ritaglio: l'estensione ha circa 50 MB di memoria in tutto.
-    static let maxSide: CGFloat = 1280
     private let ci = CIContext(options: [.cacheIntermediates: false, .workingColorSpace: NSNull()])
 
     /// Da chiamare subito: il fotogramma originale viene riutilizzato dal sistema.
-    func crops(_ frame: CVPixelBuffer, orientation: CGImagePropertyOrientation, area: Area) -> [Crop] {
+    func crops(_ frame: CVPixelBuffer, orientation: CGImagePropertyOrientation, config: ReadConfig) -> [Crop] {
         let image = CIImage(cvPixelBuffer: frame).oriented(orientation)
         let e = image.extent
-        return area.rects.compactMap { r in
+        return config.areas.compactMap { r in
             let box = CGRect(x: e.minX + r.minX * e.width, y: e.minY + (1 - r.maxY) * e.height, width: r.width * e.width, height: r.height * e.height).integral
-            let k = min(1, Self.maxSide / max(box.width, box.height))
+            let k = min(1, config.side / max(box.width, box.height))
             let w = Int(box.width * k), h = Int(box.height * k)
             guard w > 16, h > 16 else { return nil }
             var out: CVPixelBuffer?
@@ -47,16 +45,16 @@ final class FrameReader {
         }
     }
 
-    func read(_ crops: [Crop]) -> [ScreenLine] {
+    func read(_ crops: [Crop], config: ReadConfig) -> [ScreenLine] {
         crops.flatMap { c -> [ScreenLine] in
             let req = VNRecognizeTextRequest()
             req.recognitionLanguages = ["ja-JP"]
             req.recognitionLevel = .accurate
             req.usesLanguageCorrection = true
-            req.minimumTextHeight = 0.02
+            req.minimumTextHeight = Float(config.minText)
             try? VNImageRequestHandler(cvPixelBuffer: c.buffer, options: [:]).perform([req])
             return (req.results ?? []).compactMap { o in
-                guard let t = o.topCandidates(1).first, t.confidence >= 0.25 else { return nil }
+                guard let t = o.topCandidates(1).first, Double(t.confidence) >= config.minConfidence else { return nil }
                 let b = o.boundingBox
                 return ScreenLine(t: t.string, x: c.area.minX + b.minX * c.area.width, y: c.area.minY + (1 - b.maxY) * c.area.height, w: b.width * c.area.width, h: b.height * c.area.height)
             }

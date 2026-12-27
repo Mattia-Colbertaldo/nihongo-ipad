@@ -12,9 +12,12 @@ struct RootView: View {
     @ObservedObject var model: Model
     @ObservedObject var translator: Translator
     @ObservedObject var window: OverlayWindow
+    @Environment(\.scenePhase) private var phase
+    @State private var full = true
 
     var body: some View {
         VStack(spacing: 0) {
+            banner
             Picker("Sezione", selection: $model.tab) { Text("Guarda").tag(0); Text("Studia").tag(1) }
                 .pickerStyle(.segmented).frame(maxWidth: 420).padding(10)
             // le due sezioni restano entrambe vive: la finestrella ha bisogno della sua vista sempre presente
@@ -24,13 +27,32 @@ struct RootView: View {
             }
         }
         .tint(Color(red: 0.84, green: 0.16, blue: 0.16))
+        .background(GeometryReader { g in Color.clear.onChange(of: g.size.width, initial: true) { _, w in full = w >= UIScreen.main.bounds.width - 1 } })
         .task { await translator.begin() }
+        .onChange(of: phase, initial: true) { _, p in
+            model.front(p == .active && full)
+            if p == .active { Task { await model.checkForUpdate() } }
+        }
+        .onChange(of: full) { _, f in model.front(phase == .active && f) }
         .translationTask(translator.config) { await translator.serve($0) }
         .onAppear {
             let a = ProcessInfo.processInfo.arguments
-            if a.contains("-demo") { model.demo() }
             if a.contains("-studia") { model.tab = 1 }
         }
+    }
+}
+
+extension RootView {
+    @ViewBuilder private var banner: some View {
+        switch model.update {
+        case .none: EmptyView()
+        case .ready: bar("C'è una versione nuova.") { Button("Aggiorna ora") { model.applyUpdate() }.buttonStyle(.borderedProminent) }
+        case .needsApp: bar("C'è una versione nuova che va reinstallata dal computer.") { Link("Scarica", destination: URL(string: "https://github.com/Mattia-Colbertaldo/nihongo-ipad/releases/tag/ultima")!) }
+        }
+    }
+
+    private func bar(_ t: String, @ViewBuilder _ b: () -> some View) -> some View {
+        HStack { Text(t); Spacer(); b() }.padding(.horizontal, 20).padding(.vertical, 10).background(.thinMaterial)
     }
 }
 
@@ -42,7 +64,7 @@ struct WatchView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
-                LayerHost(view: window.view).aspectRatio(OverlayRenderer.size.width / OverlayRenderer.size.height, contentMode: .fit).clipShape(RoundedRectangle(cornerRadius: 14)).frame(maxWidth: 760)
+                LayerHost(view: window.view).aspectRatio(OverlayRenderer.aspect, contentMode: .fit).clipShape(RoundedRectangle(cornerRadius: 14)).frame(maxWidth: 760)
                     .accessibilityLabel("Anteprima della finestrella")
                 if translator.status == .download {
                     HStack { Text("Per la traduzione servono le lingue giapponese e italiano di Apple.").frame(maxWidth: .infinity, alignment: .leading); Button("Scarica") { translator.askDownload() }.buttonStyle(.bordered) }
@@ -61,19 +83,20 @@ struct WatchView: View {
                     Text("Pausa sulla finestrella: spiega la battuta parola per parola, con le regole, e la salva tra le tue. Indietro e avanti: battute vicine. Play: torna dal vivo. Il video si ferma solo dai comandi di Netflix o Telegram.")
                 }
                 VStack(alignment: .leading, spacing: 10) {
-                    Text("Dove sono i sottotitoli").font(.headline)
-                    Picker("Dove sono i sottotitoli", selection: $model.area) { Text("Automatico").tag(Area.auto); Text("In basso").tag(Area.bottom); Text("A destra").tag(Area.right); Text("Ovunque").tag(Area.full) }.pickerStyle(.segmented)
-                    Text("Che cosa mostrare").font(.headline).padding(.top, 8)
-                    Toggle("Furigana", isOn: $model.style.furigana)
-                    Toggle("Romaji", isOn: $model.style.romaji)
-                    Toggle("Traduzione italiana", isOn: $model.style.translation)
-                    Toggle("Parole che non sai ancora", isOn: $model.style.words)
+                    ForEach(model.options) { o in
+                        if let c = o.choices {
+                            Text(o.label).font(.headline)
+                            Picker(o.label, selection: Binding(get: { o.value ?? "" }, set: { model.set(o, $0) })) { ForEach(c) { Text($0.label).tag($0.id) } }.pickerStyle(.segmented).padding(.bottom, 8)
+                        } else {
+                            Toggle(o.label, isOn: Binding(get: { o.on ?? false }, set: { model.set(o, "\($0)") }))
+                        }
+                    }
                 }
                 if !model.lines.isEmpty {
                     Text("Battute lette").font(.headline)
-                    ForEach(model.lines.suffix(40).reversed(), id: \.id) { c in
+                    ForEach(model.lines) { c in
                         Button { model.open(c) } label: {
-                            VStack(alignment: .leading, spacing: 3) { Text(c.jp).font(.title3.bold()); Text(c.it ?? "").foregroundStyle(.secondary) }.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+                            VStack(alignment: .leading, spacing: 3) { Text(c.jp).font(.title3.bold()); Text(c.it).foregroundStyle(.secondary) }.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
                         }.buttonStyle(.plain)
                         Divider()
                     }

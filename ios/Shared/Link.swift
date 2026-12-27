@@ -7,23 +7,23 @@ struct ScreenLine: Codable, Equatable {
     var x, y, w, h: Double
 }
 
-/// Dove cercare i sottotitoli.
-enum Area: String, Codable, CaseIterable {
-    case auto, bottom, right, full
-    var rects: [CGRect] {
-        let low = CGRect(x: 0, y: 0.68, width: 1, height: 0.32), side = CGRect(x: 0.76, y: 0.04, width: 0.24, height: 0.64)
-        switch self {
-        case .auto: return [low, side]
-        case .bottom: return [low]
-        case .right: return [CGRect(x: 0.72, y: 0, width: 0.28, height: 1)]
-        case .full: return [CGRect(x: 0, y: 0, width: 1, height: 1)]
-        }
+/// Come leggere lo schermo. Lo decide web/live.js, così si può regolare senza reinstallare.
+struct ReadConfig: Codable, Equatable {
+    /// Zone da leggere: x, y, larghezza, altezza in frazioni dello schermo.
+    var rects: [[Double]] = [[0, 0.68, 1, 0.32], [0.76, 0.04, 0.24, 0.64]]
+    var minText = 0.02, minConfidence = 0.25, interval = 0.28, stale = 3.0, maxSide = 1280.0
+
+    var areas: [CGRect] {
+        rects.prefix(4).filter { $0.count == 4 }.map { CGRect(x: $0[0], y: $0[1], width: $0[2], height: $0[3]).intersection(CGRect(x: 0, y: 0, width: 1, height: 1)) }.filter { !$0.isNull && !$0.isEmpty }
     }
+    /// L'estensione ha circa 50 MB di memoria in tutto: il lato del ritaglio resta comunque limitato.
+    var side: CGFloat { min(1600, max(400, maxSide)) }
+    var pace: Double { max(0.15, interval) }
 }
 
 struct LinkMessage: Codable {
     var lines: [ScreenLine]?
-    var area: Area?
+    var config: ReadConfig?
 }
 
 /// Messaggi JSON separati da a capo su una connessione interna all'iPad (127.0.0.1).
@@ -59,7 +59,7 @@ final class LinkPipe {
 
 /// Lato estensione: si collega all'app e riprova finché non risponde.
 final class LinkClient {
-    var onArea: ((Area) -> Void)?
+    var onConfig: ((ReadConfig) -> Void)?
     private let queue = DispatchQueue(label: "nihongo.link.client")
     private var pipe: LinkPipe?
     private var ready = false, stopped = false, port = LinkPipe.port
@@ -73,7 +73,7 @@ final class LinkClient {
         guard !stopped else { return }
         let c = NWConnection(host: "127.0.0.1", port: port, using: .tcp), p = LinkPipe(c)
         pipe = p
-        p.onMessage = { [weak self] in if let a = $0.area { self?.onArea?(a) } }
+        p.onMessage = { [weak self] in if let c = $0.config { self?.onConfig?(c) } }
         c.stateUpdateHandler = { [weak self, weak p] state in
             guard let self, let p, self.pipe === p else { return }
             switch state {
@@ -100,11 +100,11 @@ final class LinkServer {
     private let queue = DispatchQueue(label: "nihongo.link.server")
     private var listener: NWListener?
     private var pipe: LinkPipe?
-    private var area: Area = .auto, port = LinkPipe.port
+    private var config = ReadConfig(), port = LinkPipe.port
 
     func start(port: NWEndpoint.Port = LinkPipe.port) { queue.async { self.port = port; self.listen() } }
 
-    func setArea(_ a: Area) { queue.async { self.area = a; self.pipe?.send(LinkMessage(area: a)) } }
+    func setConfig(_ c: ReadConfig) { queue.async { self.config = c; self.pipe?.send(LinkMessage(config: c)) } }
 
     private func listen() {
         if let l = listener, case .ready = l.state { return }
@@ -131,7 +131,7 @@ final class LinkServer {
             switch s {
             case .ready:
                 p.receive()
-                p.send(LinkMessage(area: self.area))
+                p.send(LinkMessage(config: self.config))
                 self.onConnected?(true)
             case .failed, .cancelled:
                 self.pipe = nil

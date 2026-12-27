@@ -9,9 +9,14 @@ Il testo dello schermo viene letto e tradotto sull'iPad: nessuna immagine viene 
 
 ## Struttura
 
-- `web/`: parte di studio, usabile anche da sola nel browser
+- `web/`: parte di studio, parole, regole, aspetto e comportamento della finestrella (`live.js`)
 - `ios/`: app nativa (iPadOS 18 o successivo), generata con XcodeGen da `ios/project.yml`
-- `.github/workflows/ipad.yml`: a ogni push crea `Nihongo.ipa` non firmata e le schermate di prova
+- `test/`: prove della parte web, con `node test/core.test.js` e `node test/live.test.js`
+
+## Aggiornamenti
+
+- **`web/`**: dopo ogni modifica esegui `node tools/versione.js`. Al push su `main`, `contenuti.yml` esegue le prove e pubblica i file nel ramo `contenuti`; l'app li scarica quando viene aperta. Se una versione non parte, l'app torna a quella inclusa.
+- **`ios/`**: `ipad.yml` compila l'app, la prova sul simulatore e aggiorna la pagina Releases. L'app va reinstallata.
 
 Per installare: scarica `Nihongo.ipa` dalla pagina Releases e installala con Sideloadly. Con un Apple ID gratuito va rinnovata ogni 7 giorni.
 
