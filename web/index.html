@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<title>Nihongo a puntate</title>
+<meta name="claude:search" content="App in italiano per imparare il giapponese da principianti con anime e manga. Si incolla o si fotografa una battuta e la si smonta parola per parola, si ripassa il vocabolario con ripetizione dilazionata, si studiano 50 regole di grammatica, hiragana e katakana, si fa conversazione. Una mappa rossa di caselle mostra la percentuale di parole minime per parlare. Simile ad Anki, Language Reactor, Duolingo.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="style.css">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-title" content="Nihongo">
+<meta name="theme-color" content="#d62828">
+</head>
+<body>
+<nav id="nav" aria-label="Sezioni">
+  <a href="#oggi">Oggi</a><a href="#frase">Frase</a><a href="#ripasso">Ripasso</a><a href="#grammatica">Regole</a><a href="#parla">Parla</a>
+</nav>
+<main id="main"><p class="wrap" id="boot">Carico il vocabolario…</p></main>
+<div id="sheet" hidden></div>
+<p id="toast" role="status" aria-live="polite"></p>
+<script src="core.js"></script>
+<script src="app.js"></script>
+<script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');navigator.storage?.persist?.()</script>
+</body>
+</html>
